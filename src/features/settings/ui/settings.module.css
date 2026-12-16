@@ -1,0 +1,9 @@
+.grid { display: grid; gap: 16px; max-width: 760px; }
+.slider { display: grid; gap: 8px; padding: 12px 0; }
+.slider + :global(.ui-toggle), :global(.ui-toggle) + .slider { border-top: 1px solid var(--c-border); }
+.label { display: block; font-weight: 600; }
+.desc { display: block; color: var(--c-text-3); font-size: 13px; }
+.sliderRow { display: flex; align-items: center; gap: 12px; }
+.sliderRow input[type='range'] { flex: 1; accent-color: var(--c-primary); }
+.value { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.dev { border-style: dashed; }

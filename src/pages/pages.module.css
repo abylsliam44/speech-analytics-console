@@ -1,0 +1,1 @@
+.loginPage { min-height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #dff2f1 0, transparent 40%), radial-gradient(circle at 80% 90%, #efe9fb 0, transparent 40%), var(--c-bg); }
