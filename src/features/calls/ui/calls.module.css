@@ -12,7 +12,9 @@
 .rowLink:hover td { background: #f9fbfc; }
 .rowLink:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.callIdRow { display: flex; align-items: center; gap: 8px; }
 .callId { font-weight: 650; font-family: var(--mono); font-size: 13px; }
+.audioPill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--c-primary-soft); color: var(--c-primary); }
 .muted { color: var(--c-text-3); font-size: 12.5px; }
 
 .langBar { display: flex; align-items: center; gap: 8px; min-width: 120px; }
@@ -30,8 +32,56 @@
 .stats dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .detailGrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .detailGrid { grid-template-columns: 1fr; } }
+.audioSection { margin-bottom: 16px; }
+.mainCol { display: grid; gap: 16px; min-width: 0; }
 .side { display: grid; gap: 16px; position: sticky; top: 16px; }
 @media (max-width: 1100px) { .side { position: static; } }
+
+/* audio player */
+.audioBadges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.audioTech { font-family: var(--mono); font-size: 11.5px; color: var(--c-text-3); }
+.playerControls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.playerButtons { display: flex; align-items: center; gap: 6px; }
+.playerTime { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.waveformWrap { position: relative; }
+.waveform { position: relative; display: flex; align-items: center; gap: 2px; height: 64px; padding: 8px 6px; border-radius: 8px; background: var(--c-surface-2); border: 1px solid var(--c-border); cursor: pointer; user-select: none; overflow: hidden; }
+.waveform:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.waveBar { flex: 1; min-width: 2px; border-radius: 999px; transition: opacity .12s, background-color .12s; opacity: .35; }
+.wave_operator { background: var(--c-info); }
+.wave_client { background: var(--c-kk); }
+.wave_silence { background: #cbd5e1; }
+.wavePlayed { opacity: 1; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-text); pointer-events: none; transform: translateX(-1px); }
+.markerTrack { position: relative; height: 18px; margin-top: 6px; }
+.flagMarker { position: absolute; top: 2px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 27, 45, .18); transform: translateX(-50%); cursor: pointer; padding: 0; }
+.marker_pending { background: var(--c-danger); }
+.marker_confirmed { background: var(--c-success); }
+.marker_rejected { background: #94a3b8; }
+.flagMarkerActive { transform: translateX(-50%) scale(1.3); box-shadow: 0 0 0 3px rgba(194, 54, 43, .28); }
+.waveLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--c-text-2); }
+.waveLegendItem { display: inline-flex; align-items: center; gap: 6px; }
+.waveLegendItem::before { content: ''; width: 10px; height: 10px; border-radius: 3px; }
+.wlOperator::before { background: var(--c-info); }
+.wlClient::before { background: var(--c-kk); }
+.wlFlag::before { background: var(--c-danger); border-radius: 50%; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* call metrics */
+.talkRatioBlock { margin-bottom: 16px; }
+.talkRatioHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.metricLabel { font-size: 12.5px; font-weight: 600; color: var(--c-text-2); }
+.talkBar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #eef1f5; gap: 2px; }
+.talkOp { background: var(--c-info); height: 100%; }
+.talkCl { background: var(--c-kk); height: 100%; }
+.talkSil { background: #cbd5e1; height: 100%; }
+.metricsGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+@media (max-width: 720px) { .metricsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.metricTile { padding: 10px 12px; border-radius: 8px; background: var(--c-surface-2); border: 1px solid var(--c-border); display: grid; gap: 2px; }
+.metricTile dt { font-size: 11.5px; font-weight: 600; color: var(--c-text-3); text-transform: uppercase; letter-spacing: .03em; }
+.metricTile dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.metricText { font-size: 14px !important; line-height: 1.4; }
+.metricWarn { color: var(--c-danger) !important; }
+.metricSub { font-size: 11.5px; color: var(--c-text-3); }
 
 /* transcript */
 .transcript { padding: 4px 0 8px; }
@@ -44,13 +94,17 @@
 .legendConfirmed::before { background: #fff; border: 1.5px solid var(--c-danger); box-shadow: inset 0 -3px 0 var(--c-danger); }
 .legendLow::before { border-bottom: 2px dotted var(--c-warning); border-radius: 0; height: 8px; }
 .segments { list-style: none; margin: 0; padding: 8px 18px; display: grid; gap: 4px; }
-.segment { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 10px 0; }
+.segment { display: grid; grid-template-columns: 98px 1fr; gap: 12px; padding: 10px 8px; border-radius: 6px; transition: background .15s; }
 .segment + .segment { border-top: 1px dashed var(--c-border); }
-.segMeta { display: grid; align-content: start; }
+.segmentActive { background: var(--c-primary-soft); box-shadow: inset 3px 0 0 var(--c-primary); }
+.segMeta { display: grid; align-content: start; gap: 4px; }
 .speaker { font-weight: 650; font-size: 12.5px; }
 .operator .speaker { color: var(--c-info); }
 .client .speaker { color: var(--c-text); }
 .ts { font-family: var(--mono); font-size: 11.5px; color: var(--c-text-3); }
+.tsBtn { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--c-border); background: var(--c-surface); font-family: var(--mono); font-size: 11px; color: var(--c-text-2); cursor: pointer; }
+.tsBtn:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.tsBtnActive { background: var(--c-primary); border-color: var(--c-primary); color: #fff !important; }
 .utterance { font-size: 15px; line-height: 2; }
 .word { font: inherit; color: inherit; border: 0; background: none; padding: 1px 3px; border-radius: 4px; margin: 0 -1px; }
 button.word { cursor: pointer; }

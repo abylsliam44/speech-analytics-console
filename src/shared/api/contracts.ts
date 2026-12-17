@@ -77,6 +77,36 @@ export interface AnalyticsImpact {
   sentimentCorrected: Sentiment;
 }
 
+export interface CallAudioMeta {
+  sampleRateHz: number;
+  channels: number;
+  codec: string;
+  snrDb: number;
+  /** Normalised 0..1 amplitude peaks across the call timeline for the waveform player */
+  waveform: number[];
+}
+
+export interface CallMetrics {
+  /** Overall speaking rate in words per minute */
+  speechRateWpm: number;
+  clientWpm: number;
+  operatorWpm: number;
+  /** Share of call duration spent speaking by operator / client / silence (sum ≈ 1) */
+  operatorTalkShare: number;
+  clientTalkShare: number;
+  silenceShare: number;
+  interruptions: number;
+  /** Estimated word error rate (0..1) */
+  estimatedWer: number;
+  /** Meaning-changing flags per 100 words */
+  meaningErrorDensity: number;
+  codeSwitchRatePerMin: number;
+  lowConfidenceWords: number;
+  minConfidence: number;
+  queue: string;
+  clientPhone: string;
+}
+
 export interface CallSummary {
   id: string;
   startedAt: string;
@@ -98,6 +128,8 @@ export interface CallDetail extends CallSummary {
   segments: Segment[];
   flags: MeaningErrorFlag[];
   analyticsImpact: AnalyticsImpact;
+  audio: CallAudioMeta;
+  metrics: CallMetrics;
 }
 
 export interface Paginated<T> {

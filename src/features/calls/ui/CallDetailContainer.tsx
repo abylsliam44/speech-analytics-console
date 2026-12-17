@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Card, QueryState, Skeleton } from '@/shared/ui';
 import { useAppSelector } from '@/app/store/hooks';
@@ -9,6 +10,8 @@ import { useGetCallQuery } from '../api/callsApi';
 import { useFlagReview } from '../hooks/useFlagReview';
 import { languageStats, RISK_TONE } from '../lib/transcript';
 import { selectSessionProgress } from '../model/reviewSlice';
+import { AudioPlayerCard } from './AudioPlayerCard';
+import { CallMetricsCard } from './CallMetricsCard';
 import { TranscriptView } from './TranscriptView';
 import { FlagReviewPanel } from './FlagReviewPanel';
 import { FlagsList } from './FlagsList';
@@ -52,6 +55,14 @@ function CallDetailView({ call, isRefreshing }: { call: CallDetail; isRefreshing
   const settings = useAppSelector(selectTranscriptSettings);
   const progress = useAppSelector(selectSessionProgress);
   const { ordered, activeFlag, select, decide, isSaving } = useFlagReview(call);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    setCurrentTime(0);
+    setIsPlaying(false);
+  }, [call.id]);
+
   const lang = languageStats(call.segments);
   const idx = activeFlag ? ordered.indexOf(activeFlag) : -1;
   const pending = ordered.filter((f) => f.status === 'pending').length;
@@ -59,6 +70,18 @@ function CallDetailView({ call, isRefreshing }: { call: CallDetail; isRefreshing
     if (!ordered.length) return;
     const nextIdx = (Math.max(0, idx) + step + ordered.length) % ordered.length;
     select(ordered[nextIdx]!.id);
+  };
+
+  const selectFlagAndSeek = (flagId: string) => {
+    select(flagId);
+    const flag = call.flags.find((f) => f.id === flagId);
+    const seg = flag ? call.segments.find((s) => s.id === flag.segmentId) : undefined;
+    if (seg) setCurrentTime(seg.start);
+  };
+
+  const handleSegmentSeek = (sec: number) => {
+    setCurrentTime(sec);
+    setIsPlaying(true);
   };
 
   return (
@@ -70,7 +93,7 @@ function CallDetailView({ call, isRefreshing }: { call: CallDetail; isRefreshing
             {isRefreshing && <span className={styles.syncing}>syncing…</span>}
           </h1>
           <p className={styles.muted}>
-            {formatDateTime(call.startedAt)} · {formatDuration(call.durationSec)} · {call.channel} · operator {call.operatorName}
+            {formatDateTime(call.startedAt)} · {formatDuration(call.durationSec)} · {call.channel} · operator {call.operatorName} · {call.metrics.queue}
           </p>
         </div>
         <dl className={styles.stats}>
@@ -95,16 +118,44 @@ function CallDetailView({ call, isRefreshing }: { call: CallDetail; isRefreshing
         </dl>
       </div>
 
+      <div className={styles.audioSection}>
+        <AudioPlayerCard
+          callId={call.id}
+          durationSec={call.durationSec}
+          audio={call.audio}
+          segments={call.segments}
+          flags={call.flags}
+          activeFlagId={activeFlag?.id ?? null}
+          currentTime={currentTime}
+          isPlaying={isPlaying}
+          onTimeChange={setCurrentTime}
+          onPlayingChange={setIsPlaying}
+          onSelectFlag={select}
+        />
+      </div>
+
       <div className={styles.detailGrid}>
-        <Card title="Transcript" padded={false}>
-          <TranscriptView
-            segments={call.segments}
-            flags={call.flags}
-            activeFlagId={activeFlag?.id ?? null}
-            settings={settings}
-            onSelectFlag={select}
+        <div className={styles.mainCol}>
+          <Card title="Transcript" padded={false}>
+            <TranscriptView
+              segments={call.segments}
+              flags={call.flags}
+              activeFlagId={activeFlag?.id ?? null}
+              settings={settings}
+              onSelectFlag={selectFlagAndSeek}
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+              onSeek={handleSegmentSeek}
+            />
+          </Card>
+          <CallMetricsCard
+            metrics={call.metrics}
+            audio={call.audio}
+            avgConfidence={call.avgConfidence}
+            codeSwitches={lang.switches}
+            wordCount={lang.words}
           />
-        </Card>
+        </div>
         <aside className={styles.side}>
           <FlagReviewPanel
             flag={activeFlag}
@@ -115,7 +166,7 @@ function CallDetailView({ call, isRefreshing }: { call: CallDetail; isRefreshing
             onNext={() => move(1)}
             onPrev={() => move(-1)}
           />
-          <FlagsList flags={ordered} activeId={activeFlag?.id ?? null} onSelect={select} />
+          <FlagsList flags={ordered} activeId={activeFlag?.id ?? null} onSelect={selectFlagAndSeek} />
           <AnalyticsImpactCard impact={call.analyticsImpact} />
         </aside>
       </div>

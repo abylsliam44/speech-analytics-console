@@ -12,10 +12,22 @@ export interface TranscriptViewProps {
   activeFlagId: string | null;
   settings: TranscriptSettings;
   onSelectFlag: (id: string) => void;
+  currentTime?: number;
+  isPlaying?: boolean;
+  onSeek?: (sec: number) => void;
 }
 
-/** Presenter: speaker-separated transcript with language, confidence and error marks. */
-export const TranscriptView = memo(function TranscriptView({ segments, flags, activeFlagId, settings, onSelectFlag }: TranscriptViewProps) {
+/** Presenter: speaker-separated transcript with language, confidence, audio sync and error marks. */
+export const TranscriptView = memo(function TranscriptView({
+  segments,
+  flags,
+  activeFlagId,
+  settings,
+  onSelectFlag,
+  currentTime,
+  isPlaying = false,
+  onSeek,
+}: TranscriptViewProps) {
   return (
     <div className={styles.transcript}>
       <div className={styles.legend} aria-label="Legend">
@@ -34,11 +46,27 @@ export const TranscriptView = memo(function TranscriptView({ segments, flags, ac
         {segments.map((segment) => {
           const words = markSegmentWords(segment, flags, { threshold: settings.confidenceThreshold, showLowConfidence: settings.showLowConfidence });
           const segmentFlags = flags.filter((f) => f.segmentId === segment.id);
+          const isActiveSegment =
+            currentTime !== undefined && currentTime >= segment.start && currentTime <= segment.end && (isPlaying || currentTime > 0);
           return (
-            <li key={segment.id} className={clsx(styles.segment, styles[segment.speaker])}>
+            <li
+              key={segment.id}
+              className={clsx(styles.segment, styles[segment.speaker], isActiveSegment && styles.segmentActive)}
+            >
               <div className={styles.segMeta}>
                 <span className={styles.speaker}>{segment.speaker === 'operator' ? 'Operator' : 'Client'}</span>
-                <span className={styles.ts}>{formatTimestamp(segment.start)}</span>
+                {onSeek ? (
+                  <button
+                    type="button"
+                    className={clsx(styles.tsBtn, isActiveSegment && styles.tsBtnActive)}
+                    onClick={() => onSeek(segment.start)}
+                    title={`Play from ${formatTimestamp(segment.start)}`}
+                  >
+                    {isActiveSegment && isPlaying ? '❚❚' : '▶'} {formatTimestamp(segment.start)}
+                  </button>
+                ) : (
+                  <span className={styles.ts}>{formatTimestamp(segment.start)}</span>
+                )}
               </div>
               <p className={styles.utterance}>
                 {words.map((w) => {

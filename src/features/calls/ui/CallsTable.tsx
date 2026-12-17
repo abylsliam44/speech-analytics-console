@@ -35,7 +35,12 @@ export function CallsTable({ items, onOpen }: { items: CallSummary[]; onOpen: (i
               aria-label={`Open call ${c.id}`}
             >
               <td>
-                <div className={styles.callId}>{c.id}</div>
+                <div className={styles.callIdRow}>
+                  <span className={styles.callId}>{c.id}</span>
+                  <span className={styles.audioPill} title="Audio recording, transcript & metrics available">
+                    ▶ Audio
+                  </span>
+                </div>
                 <div className={styles.muted}>
                   {formatDateTime(c.startedAt)} · {formatDuration(c.durationSec)} · {c.channel}
                 </div>

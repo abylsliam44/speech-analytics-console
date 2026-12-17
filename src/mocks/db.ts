@@ -1,6 +1,7 @@
 import type {
   AppNotification,
   CallDetail,
+  CallMetrics,
   CallSummary,
   CallsQuery,
   DashboardStats,
@@ -34,7 +35,7 @@ interface DbState {
 let state: DbState = createInitialState();
 
 function createInitialState(now = Date.now()): DbState {
-  const calls = generateCalls(64, 20261216, now);
+  const calls = generateCalls(96, 20261216, now);
   const highRisk = calls.filter((c) => riskOf(c) === 'high').length;
   return {
     calls,
@@ -171,6 +172,57 @@ export function listCalls(q: CallsQuery): Paginated<CallSummary> {
   return { items: items.slice((page - 1) * pageSize, page * pageSize), total, page, pageSize };
 }
 
+function computeCallMetrics(call: StoredCall): CallMetrics {
+  const words = call.segments.flatMap((s) => s.words);
+  const totalWords = Math.max(1, words.length);
+  const opSegs = call.segments.filter((s) => s.speaker === 'operator');
+  const clSegs = call.segments.filter((s) => s.speaker === 'client');
+
+  const opDur = opSegs.reduce((sum, s) => sum + Math.max(0.2, s.end - s.start), 0);
+  const clDur = clSegs.reduce((sum, s) => sum + Math.max(0.2, s.end - s.start), 0);
+  const talkDur = Math.max(0.5, opDur + clDur);
+  const totalDur = Math.max(talkDur, call.durationSec);
+
+  const opWords = opSegs.reduce((sum, s) => sum + s.words.length, 0);
+  const clWords = clSegs.reduce((sum, s) => sum + s.words.length, 0);
+
+  const operatorTalkShare = Math.round((opDur / totalDur) * 100) / 100;
+  const clientTalkShare = Math.round((clDur / totalDur) * 100) / 100;
+  const silenceShare = Math.max(0, Math.round((1 - operatorTalkShare - clientTalkShare) * 100) / 100);
+
+  let switches = 0;
+  for (const s of call.segments) {
+    for (let i = 1; i < s.words.length; i++) {
+      if (s.words[i - 1]!.lang !== s.words[i]!.lang) switches++;
+    }
+  }
+
+  const lowConfidenceWords = words.filter((w) => w.confidence < 0.75).length;
+  const minConfidence = words.reduce((m, w) => Math.min(m, w.confidence), 1);
+  const activeFlags = call.flags.filter((f) => f.status !== 'rejected');
+  const flaggedWords = activeFlags.reduce((sum, f) => sum + (f.wordEnd - f.wordStart + 1), 0);
+  const estimatedWer = Math.min(0.65, Math.round(((flaggedWords + lowConfidenceWords * 0.35) / totalWords) * 100) / 100);
+  const meaningErrorDensity = Math.round((activeFlags.length / totalWords) * 1000) / 10;
+  const codeSwitchRatePerMin = Math.round((switches / (totalDur / 60)) * 10) / 10;
+
+  return {
+    speechRateWpm: Math.round((totalWords / talkDur) * 60),
+    clientWpm: clDur > 0 ? Math.round((clWords / clDur) * 60) : 0,
+    operatorWpm: opDur > 0 ? Math.round((opWords / opDur) * 60) : 0,
+    operatorTalkShare,
+    clientTalkShare,
+    silenceShare,
+    interruptions: call.interruptions,
+    estimatedWer,
+    meaningErrorDensity,
+    codeSwitchRatePerMin,
+    lowConfidenceWords,
+    minConfidence: Math.round(minConfidence * 100) / 100,
+    queue: call.queue,
+    clientPhone: call.clientPhone,
+  };
+}
+
 export function getCall(id: string): CallDetail | null {
   const call = state.calls.find((c) => c.id === id);
   if (!call) return null;
@@ -187,6 +239,14 @@ export function getCall(id: string): CallDetail | null {
       sentimentAsr: asrSentiment(call),
       sentimentCorrected: currentSentiment(call),
     },
+    audio: {
+      sampleRateHz: 8000,
+      channels: 2,
+      codec: 'PCM 16-bit',
+      snrDb: call.snrDb,
+      waveform: call.waveform,
+    },
+    metrics: computeCallMetrics(call),
   };
 }
 

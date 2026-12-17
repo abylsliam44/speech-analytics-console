@@ -32,4 +32,14 @@ describe('mock backend', () => {
     expect(kpis.map((k) => k.id)).toEqual(['calls', 'pending', 'rate', 'precision']);
     expect(kpis[0]!.value).toBe(String(db.getDashboardStats().totals.calls));
   });
+
+  it('includes audio waveform and speech metrics on call detail', () => {
+    const first = db.listCalls({ pageSize: 10 }).items[0]!;
+    const detail = db.getCall(first.id)!;
+    expect(detail.audio.waveform).toHaveLength(96);
+    expect(detail.audio.snrDb).toBeGreaterThan(10);
+    expect(detail.metrics.speechRateWpm).toBeGreaterThan(0);
+    expect(detail.metrics.operatorTalkShare + detail.metrics.clientTalkShare + detail.metrics.silenceShare).toBeCloseTo(1, 1);
+    expect(detail.metrics.clientPhone).toMatch(/^\+7 \(\d{3}\)/);
+  });
 });

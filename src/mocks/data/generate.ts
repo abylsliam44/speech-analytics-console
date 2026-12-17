@@ -1,5 +1,5 @@
 import type { Lang, MeaningErrorFlag, Segment, Sentiment, Speaker, Topic, Word } from '@/shared/api/contracts';
-import { OPERATORS, SCENARIOS, type Injection, type Scenario } from './scenarios';
+import { OPERATORS, SCENARIOS, TOPIC_QUEUES, type Injection, type Scenario } from './scenarios';
 
 /** Deterministic PRNG so the demo data is the same on every start. */
 export function mulberry32(seed: number) {
@@ -30,6 +30,11 @@ export interface StoredCall {
   referenceSentiment: Sentiment;
   segments: Segment[];
   flags: StoredFlag[];
+  snrDb: number;
+  interruptions: number;
+  queue: string;
+  clientPhone: string;
+  waveform: number[];
 }
 
 interface ParsedLine {
@@ -60,8 +65,23 @@ function findSpan(words: { text: string }[], phrase: string): number {
 }
 
 const pad = (n: number, width = 4) => String(n).padStart(width, '0');
+const KZ_PREFIXES = ['701', '702', '705', '707', '708', '747', '771', '775', '777'] as const;
 
-export function generateCalls(count = 64, seed = 20261216, now = Date.now()): StoredCall[] {
+function buildWaveform(segments: Segment[], durationSec: number, rnd: () => number, bars = 96): number[] {
+  const safeDur = Math.max(1, durationSec);
+  return Array.from({ length: bars }, (_, idx) => {
+    const t = ((idx + 0.5) / bars) * safeDur;
+    const active = segments.find((s) => t >= s.start && t <= s.end);
+    if (!active) return round(0.06 + rnd() * 0.1, 2);
+    const segProgress = (t - active.start) / Math.max(0.1, active.end - active.start);
+    const envelope = Math.sin(segProgress * Math.PI);
+    const speakerBoost = active.speaker === 'client' ? 0.12 : 0.04;
+    const amp = 0.24 + envelope * 0.46 + speakerBoost + rnd() * 0.22;
+    return round(Math.min(1, Math.max(0.12, amp)), 2);
+  });
+}
+
+export function generateCalls(count = 96, seed = 20261216, now = Date.now()): StoredCall[] {
   const rnd = mulberry32(seed);
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)] as T;
   const startOfToday = new Date(now);
@@ -168,16 +188,30 @@ export function generateCalls(count = 64, seed = 20261216, now = Date.now()): St
       }
     }
 
+    const durationSec = Math.max(14, Math.round(clock + 1.4 + rnd() * 2.2));
+    const hasNoise = flags.some((f) => f.isRealError);
+    const snrDb = round(hasNoise ? 13.5 + rnd() * 9.5 : 19 + rnd() * 9.5, 1);
+    const interruptions = scenario.sentiment === 'negative' ? Math.floor(rnd() * 4) : Math.floor(rnd() * 2);
+    const prefix = pick(KZ_PREFIXES);
+    const lastTwoA = String(10 + Math.floor(rnd() * 90));
+    const lastTwoB = String(10 + Math.floor(rnd() * 90));
+    const clientPhone = `+7 (${prefix}) ***-${lastTwoA}-${lastTwoB}`;
+
     calls.push({
       id,
       startedAt: startedAt.toISOString(),
-      durationSec: Math.round(clock + 4 + rnd() * 50),
+      durationSec,
       operatorName: pick(OPERATORS),
       channel: scenario.channel,
       referenceTopic: scenario.topic,
       referenceSentiment: scenario.sentiment,
       segments,
       flags,
+      snrDb,
+      interruptions,
+      queue: TOPIC_QUEUES[scenario.topic],
+      clientPhone,
+      waveform: buildWaveform(segments, durationSec, rnd),
     });
   }
   return calls.sort((a, b) => b.startedAt.localeCompare(a.startedAt));

@@ -44,6 +44,9 @@ describe('flag review flow', () => {
 
     await screen.findByRole('button', { name: /confirm error/i });
     expect(screen.getByText('Pending review')).toBeInTheDocument();
+    expect(screen.getByText('Call audio recording')).toBeInTheDocument();
+    expect(screen.getByText('Call & speech metrics')).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Audio timeline' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm error/i }));
 
